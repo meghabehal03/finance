@@ -1,0 +1,109 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #app, .jf-app {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.jf-main-wrap,
+.jf-content,
+.jf-card,
+.jf-row,
+.jf-col-25,
+.jf-col-33,
+.jf-col-50,
+.jf-col-66,
+.jf-stat-card {
+  min-width: 0;
+}
+
+.jf-tbl-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile & Tablet (< 1024px): drawer sidebar + stacked/wrapping chrome */
+@media (max-width: 1023.98px) {
+  .jf-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(280px, 84vw);
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .jf-sidebar.open {
+    transform: translateX(0);
+  }
+  .jf-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(11, 29, 66, 0.45);
+  }
+
+  .jf-header-tbl,
+  .jf-header-tbl tbody,
+  .jf-header-tbl tr,
+  .jf-header-tbl td {
+    display: block;
+    width: 100%;
+  }
+  .jf-header-tbl td:last-child {
+    text-align: left !important;
+    white-space: normal !important;
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .jf-alert-strip table,
+  .jf-alert-strip tbody,
+  .jf-alert-strip tr,
+  .jf-alert-strip td {
+    display: block;
+    width: 100%;
+  }
+
+  .jf-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .jf-col-25,
+  .jf-col-33,
+  .jf-col-50,
+  .jf-col-66 {
+    width: 100% !important;
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+
+  .jf-modal-bg {
+    padding: 12px !important;
+  }
+  .jf-modal-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 24px) !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* Tablet (768px - 1023px): 2-up KPI & card grids where room allows */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .jf-row > .jf-col-25,
+  .jf-row > .jf-col-33 {
+    width: 50% !important;
+    flex: 0 0 50% !important;
+    max-width: 50% !important;
+  }
+}
