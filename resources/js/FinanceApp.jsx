@@ -35,6 +35,94 @@ import {
 import api from "./api";
 import Login from "./Login";
 
+const PRINT_STYLES = `
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body, #app, .jf-app, .jf-main-wrap, .jf-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: #ffffff !important;
+  }
+  .jf-sidebar,
+  .jf-header,
+  .jf-backdrop,
+  .jf-toast,
+  .jf-loader-overlay,
+  .jf-filter-bar,
+  .jf-no-print {
+    display: none !important;
+  }
+  body.jf-printing-profile .jf-main-wrap,
+  body.jf-printing-profile .jf-modal-bg:not(.jf-profile-modal-bg) {
+    display: none !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-bg {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-bg::before {
+    display: none !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-box {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    animation: none !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-body {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 14px 16px !important;
+    background: #ffffff !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-box .jf-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  body.jf-printing-profile .jf-profile-modal-box .jf-col-25 {
+    width: 25% !important;
+    flex: 0 0 25% !important;
+    max-width: 25% !important;
+  }
+  body.jf-printing-profile .jf-profile-modal-box .jf-col-50 {
+    width: 50% !important;
+    flex: 0 0 50% !important;
+    max-width: 50% !important;
+  }
+  .jf-card,
+  .jf-tbl-scroll {
+    box-shadow: none !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .jf-tbl {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+`;
 
 const formatINR = (num) => {
   try {
@@ -226,6 +314,31 @@ export default function FinanceApp() {
     setTypeFilter("All");
   };
 
+  // Toggle body class during print so customer profile modal prints cleanly
+  useEffect(() => {
+    const onBeforePrint = () => {
+      if (detailLoan) {
+        document.body.classList.add("jf-printing-profile");
+      }
+    };
+    const onAfterPrint = () => {
+      document.body.classList.remove("jf-printing-profile");
+    };
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+      document.body.classList.remove("jf-printing-profile");
+    };
+  }, [detailLoan]);
+
+  const handlePrintProfile = () => {
+    document.body.classList.add("jf-printing-profile");
+    window.print();
+    setTimeout(() => document.body.classList.remove("jf-printing-profile"), 500);
+  };
+
   // Auto-logout when API returns 401
   useEffect(() => {
     const onForceLogout = () => setUser(null);
@@ -299,10 +412,10 @@ export default function FinanceApp() {
     () => calcLoan(form.loan_amount, form.interest_rate, form.duration_months),
     [form.loan_amount, form.interest_rate, form.duration_months]
   );
-const editCalc = useMemo(
-  () => calcLoan(editForm.loan_amount, editForm.interest_rate, editForm.duration_months),
-  [editForm.loan_amount, editForm.interest_rate, editForm.duration_months]
-);
+  const editCalc = useMemo(
+    () => calcLoan(editForm.loan_amount, editForm.interest_rate, editForm.duration_months),
+    [editForm.loan_amount, editForm.interest_rate, editForm.duration_months]
+  );
 
   const recoveryRate = useMemo(() => {
     const totalExpected = Number(stats.total_collection) + Number(stats.total_pending);
@@ -396,27 +509,26 @@ const editCalc = useMemo(
       ),
     [loans]
   );
-const [vaultTab, setVaultTab] = useState("customer"); // "customer" | "cheques" | "docs"
+  const [vaultTab, setVaultTab] = useState("customer"); // "customer" | "cheques" | "docs"
 
-const handleDownloadDoc = async (doc, loan) => {
-  const url = getDocUrl(doc);
-  const fileName = `${loan?.file_number || "doc"}-${doc.category || "file"}-${doc.id || "img"}.jpg`;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    const blobUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(blobUrl);
-  } catch {
-    // Fallback if server blocks fetch/CORS
-    window.open(url, "_blank", "noreferrer");
-  }
-};
+  const handleDownloadDoc = async (doc, loan) => {
+    const url = getDocUrl(doc);
+    const fileName = `${loan?.file_number || "doc"}-${doc.category || "file"}-${doc.id || "img"}.jpg`;
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, "_blank", "noreferrer");
+    }
+  };
 
   // Universal Filter Helpers
   const matchDateRange = (dateVal) => {
@@ -485,7 +597,12 @@ const handleDownloadDoc = async (doc, loan) => {
 
   // If not logged in -> show Login screen
   if (!user) {
-    return <Login onLogin={(loggedInUser) => setUser(loggedInUser)} />;
+    return (
+      <>
+        <style>{PRINT_STYLES}</style>
+        <Login onLogin={(loggedInUser) => setUser(loggedInUser)} />
+      </>
+    );
   }
 
   // Logout
@@ -532,9 +649,8 @@ const handleDownloadDoc = async (doc, loan) => {
       guarantor_name: loan.guarantor_name || "",
       guarantor_last_name: loan.guarantor_last_name || "",
       loan_amount: loan.loan_amount !== undefined ? String(loan.loan_amount) : "",
-        interest_rate: loan.interest_rate !== undefined ? String(loan.interest_rate) : "",
-        duration_months: loan.duration_months !== undefined ? String(loan.duration_months) : "",
-
+      interest_rate: loan.interest_rate !== undefined ? String(loan.interest_rate) : "",
+      duration_months: loan.duration_months !== undefined ? String(loan.duration_months) : "",
       guarantor_mobile: loan.guarantor_mobile || "",
       guarantor_alternate_mobile: loan.guarantor_alternate_mobile || "",
       guarantor_city: loan.guarantor_city || "",
@@ -592,7 +708,6 @@ const handleDownloadDoc = async (doc, loan) => {
         }
       });
 
-      // Blank cheque support: only cheque_number is required
       fd.append(
         "cheques",
         JSON.stringify(
@@ -785,6 +900,7 @@ const handleDownloadDoc = async (doc, loan) => {
       setBusyText("");
     }
   };
+
   // Confirm before marking installment Paid (Cash / UPI)
   const requestMarkInstallmentPaid = (inst, mode) => {
     if (!isAdmin) {
@@ -1000,6 +1116,8 @@ const handleDownloadDoc = async (doc, loan) => {
 
   return (
     <div className="jf-app">
+      <style>{PRINT_STYLES}</style>
+
       {/* Global Action Loader Overlay */}
       {busyText && (
         <div className="jf-loader-overlay">
@@ -1649,7 +1767,7 @@ const handleDownloadDoc = async (doc, loan) => {
                     dateLabel="Loan Date"
                   />
 
-                  <div className="jf-card">
+                  <div className="jf-card jf-filter-bar">
                     <div className="jf-row">
                       <div className="jf-col-66" style={{ paddingBottom: 0 }}>
                         <div style={{ position: "relative" }}>
@@ -1850,7 +1968,7 @@ const handleDownloadDoc = async (doc, loan) => {
               {/* 5. INSTALLMENTS & CASH/UPI/PARTIAL EDITOR */}
               {activeTab === "installments" && (
                 <div className="animate-fade-up">
-                  <div className="jf-card">
+                  <div className="jf-card jf-filter-bar">
                     <label className="jf-label">Select Loan File (Searchable)</label>
                     <div style={{ maxWidth: 440 }}>
                       <SearchableSelect
@@ -1889,57 +2007,56 @@ const handleDownloadDoc = async (doc, loan) => {
                                 <td style={{ color: "#059669", fontWeight: 700 }}>{formatINR(inst.paid_amount || 0)}</td>
                                 <td>{inst.payment_mode || "-"}</td>
                                 <td><StatusBadge status={inst.status} /></td>
-                               <td>
-  {inst.status === "paid" ? (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ color: "#059669", fontWeight: 700, fontSize: 12 }}>
-        Completed
-      </span>
-      {isAdmin && (
-        <button
-          type="button"
-          onClick={() => requestRollbackInstallment(inst)}
-          className="jf-btn jf-btn-red jf-btn-sm"
-          style={{ padding: "4px 10px", fontSize: 11 }}
-        >
-          Rollback
-        </button>
-      )}
-    </div>
-  ) : (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-      <button
-        type="button"
-        onClick={() => requestMarkInstallmentPaid(inst, "Cash")}
-        className="jf-btn jf-btn-green jf-btn-sm"
-      >
-        Paid Cash
-      </button>
-      <button
-        type="button"
-        onClick={() => requestMarkInstallmentPaid(inst, "UPI")}
-        className="jf-btn jf-btn-sm"
-        style={{ backgroundColor: "#2563eb", color: "#ffffff", border: "none" }}
-      >
-        Paid UPI
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setSelectedLoan(activeInstLoan);
-          setPayForm({
-            ...EMPTY_PAY_FORM,
-            amount: String(Math.max(0, Number(inst.amount) - Number(inst.paid_amount || 0))),
-          });
-        }}
-        className="jf-btn jf-btn-gold jf-btn-sm"
-      >
-        Partial Pay
-      </button>
-    </div>
-  )}
-</td>
-
+                                <td>
+                                  {inst.status === "paid" ? (
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                      <span style={{ color: "#059669", fontWeight: 700, fontSize: 12 }}>
+                                        Completed
+                                      </span>
+                                      {isAdmin && (
+                                        <button
+                                          type="button"
+                                          onClick={() => requestRollbackInstallment(inst)}
+                                          className="jf-btn jf-btn-red jf-btn-sm"
+                                          style={{ padding: "4px 10px", fontSize: 11 }}
+                                        >
+                                          Rollback
+                                        </button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => requestMarkInstallmentPaid(inst, "Cash")}
+                                        className="jf-btn jf-btn-green jf-btn-sm"
+                                      >
+                                        Paid Cash
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => requestMarkInstallmentPaid(inst, "UPI")}
+                                        className="jf-btn jf-btn-sm"
+                                        style={{ backgroundColor: "#2563eb", color: "#ffffff", border: "none" }}
+                                      >
+                                        Paid UPI
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedLoan(activeInstLoan);
+                                          setPayForm({
+                                            ...EMPTY_PAY_FORM,
+                                            amount: String(Math.max(0, Number(inst.amount) - Number(inst.paid_amount || 0))),
+                                          });
+                                        }}
+                                        className="jf-btn jf-btn-gold jf-btn-sm"
+                                      >
+                                        Partial Pay
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
                               </tr>
                             ))}
                           </tbody>
@@ -2021,7 +2138,7 @@ const handleDownloadDoc = async (doc, loan) => {
                         <tr>
                           <td><strong style={{ color: "#0b1d42", fontSize: 15 }}>Calling List (Pending Payments)</strong></td>
                           <td style={{ textAlign: "right" }}>
-                            <button type="button" onClick={() => window.print()} className="jf-btn jf-btn-navy jf-btn-sm">
+                            <button type="button" onClick={() => window.print()} className="jf-btn jf-btn-navy jf-btn-sm jf-no-print">
                               <Printer size={14} style={{ marginRight: 5 }} /> Print List
                             </button>
                           </td>
@@ -2065,7 +2182,7 @@ const handleDownloadDoc = async (doc, loan) => {
                 </div>
               )}
 
-                          {/* 8. CHEQUES & DOCUMENTS VAULT */}
+              {/* 8. CHEQUES & DOCUMENTS VAULT */}
               {activeTab === "cheques" && (
                 <div className="animate-fade-up">
                   <FilterBar
@@ -2129,7 +2246,7 @@ const handleDownloadDoc = async (doc, loan) => {
                     return (
                       <div>
                         {/* View Switch Tabs */}
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+                        <div className="jf-no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
                           <button
                             type="button"
                             onClick={() => setVaultTab("customer")}
@@ -2262,7 +2379,7 @@ const handleDownloadDoc = async (doc, loan) => {
                                                   <div style={{ fontSize: 11, fontWeight: 700, color: "#0b1d42", textTransform: "capitalize", marginBottom: 6 }}>
                                                     {d.category || "Document"}
                                                   </div>
-                                                  <div style={{ display: "flex", gap: 6 }}>
+                                                  <div className="jf-no-print" style={{ display: "flex", gap: 6 }}>
                                                     <a
                                                       href={getDocUrl(d)}
                                                       target="_blank"
@@ -2359,7 +2476,7 @@ const handleDownloadDoc = async (doc, loan) => {
                                         <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8, textTransform: "capitalize" }}>
                                           {d.file_number} • {d.category || "Document"}
                                         </div>
-                                        <div style={{ display: "flex", gap: 6 }}>
+                                        <div className="jf-no-print" style={{ display: "flex", gap: 6 }}>
                                           <a
                                             href={getDocUrl(d)}
                                             target="_blank"
@@ -2485,11 +2602,11 @@ const handleDownloadDoc = async (doc, loan) => {
         </main>
       </div>
 
-           {/* LOAN DETAIL, PRINT / SAVE PDF & EDIT MODAL */}
+      {/* LOAN DETAIL, PRINT / SAVE PDF & EDIT MODAL */}
       {detailLoan && (
-        <div className="jf-modal-bg" style={{ overflowY: "auto", padding: 16 }}>
+        <div className="jf-modal-bg jf-profile-modal-bg" style={{ overflowY: "auto", padding: 16 }}>
           <div
-            className="jf-modal-box animate-scale-in"
+            className="jf-modal-box jf-profile-modal-box animate-scale-in"
             style={{
               maxWidth: 860,
               width: "100%",
@@ -2501,7 +2618,7 @@ const handleDownloadDoc = async (doc, loan) => {
               boxShadow: "0 20px 50px rgba(11, 29, 66, 0.25)",
             }}
           >
-                       {/* Modal Header with Company Logo */}
+            {/* Modal Header with Company Logo */}
             <div
               style={{
                 background: "linear-gradient(135deg, #0b1d42 0%, #152e63 100%)",
@@ -2562,10 +2679,10 @@ const handleDownloadDoc = async (doc, loan) => {
                         <StatusBadge status={detailLoan.status} />
                       </div>
                     </td>
-                    <td style={{ textAlign: "right", verticalAlign: "middle", whiteSpace: "nowrap" }}>
+                    <td className="jf-no-print" style={{ textAlign: "right", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                       <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={handlePrintProfile}
                         className="jf-btn jf-btn-sm"
                         style={{
                           marginRight: 6,
@@ -2616,9 +2733,8 @@ const handleDownloadDoc = async (doc, loan) => {
               </table>
             </div>
 
-
             {/* Scrollable Body */}
-            <div style={{ padding: "20px 22px", maxHeight: "calc(90vh - 86px)", overflowY: "auto", backgroundColor: "#f8fafc" }}>
+            <div className="jf-profile-modal-body" style={{ padding: "20px 22px", maxHeight: "calc(90vh - 86px)", overflowY: "auto", backgroundColor: "#f8fafc" }}>
               {!editMode ? (
                 <div>
                   {/* 4 Financial KPI Mini Cards */}
@@ -2822,7 +2938,7 @@ const handleDownloadDoc = async (doc, loan) => {
                   </div>
                 </div>
               ) : (
-                            <form onSubmit={handleSaveLoanEdit} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
+                <form onSubmit={handleSaveLoanEdit} style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}>
                   <div className="jf-row">
                     <div className="jf-col-33"><Input label="First Name *" value={editForm.person_name} error={editErrors.person_name} onChange={(v) => setEditForm({ ...editForm, person_name: v })} /></div>
                     <div className="jf-col-33"><Input label="Last Name" value={editForm.last_name} onChange={(v) => setEditForm({ ...editForm, last_name: v })} /></div>
@@ -3070,8 +3186,6 @@ const handleDownloadDoc = async (doc, loan) => {
                     </button>
                   </div>
                 </form>
-
-
               )}
             </div>
           </div>
@@ -3245,7 +3359,7 @@ const handleDownloadDoc = async (doc, loan) => {
 function FilterBar({ name, setName, guarantor, setGuarantor, from, setFrom, to, setTo, onClear, dateLabel = "Date" }) {
   const hasAny = name || guarantor || from || to;
   return (
-    <div className="jf-card">
+    <div className="jf-card jf-filter-bar">
       <div className="jf-row">
         <div className="jf-col-25" style={{ paddingBottom: 6 }}>
           <label className="jf-label">Customer / File / Mobile</label>
